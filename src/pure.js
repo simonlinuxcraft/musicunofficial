@@ -188,8 +188,13 @@ function sanitizeWatch(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const videoId = matching(raw.videoId, VIDEO_ID);
   if (!videoId) return null;
+  const out = { videoId };
   const playlistId = matching(raw.playlistId, LIST_ID);
-  return playlistId ? { videoId, playlistId } : { videoId };
+  if (playlistId) out.playlistId = playlistId;
+  const params = matching(raw.params, PARAMS);
+  if (params) out.params = params;
+  if (Number.isInteger(raw.index) && raw.index >= 0 && raw.index <= 100000) out.index = raw.index;
+  return out;
 }
 
 // A playlist or album header's shuffle entry, which plays the whole list shuffled.

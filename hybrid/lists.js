@@ -34,9 +34,11 @@ function subLine(item, parts = item.parts) {
 
 // The page the music was started from, named in the big view and one click back there.
 let playOrigin = null;
+let playGen = 0;
 
 function play(endpoint, videoId) {
   if (!endpoint) return;
+  playGen++;
   if (view && !view.render) playOrigin = view;
   if (slot === 'stage') drawOrigin();
   // Marked right away; YouTube can take a few seconds to start, the next update confirms or corrects it.
@@ -654,14 +656,17 @@ const SHUFFLE_PARAMS = 'wAEB8gECKAE%3D';
 async function ensureShuffled(items) {
   const want = items.filter((i) => i.watch).slice(0, 4).map((i) => i.watch.videoId);
   if (want.length < 4) return;
+  const gen = playGen;
   for (let n = 0; n < 10; n++) {
     await new Promise((r) => setTimeout(r, 1000));
+    if (gen !== playGen) return;
     const got = ((await api.queue().catch(() => null)) || []).slice(0, 4).map((q) => q.videoId);
+    if (gen !== playGen) return;
     if (got.length < 4) continue;
     if (got.join() !== want.join()) return;
     // Off first when the flag is already set, so the second press shuffles.
-    if (track?.shuffle) await api.control('shuffle');
-    await api.control('shuffle');
+    if (track?.shuffle) await api.control('shuffle').catch(() => {});
+    await api.control('shuffle').catch(() => {});
     return loadQueue();
   }
 }
