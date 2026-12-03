@@ -37,9 +37,10 @@ const KEYS = {
   p: () => !track.ad && track.videoId && saveToPlaylist([track.videoId]),
   s: () => $('shuffle').click(),
   r: () => $('repeat').click(),
+  t: () => setCine(),
 };
 // Held down, these would fire again and again.
-const ONCE = [' ', 'm', 'l', 'd', 'p', 's', 'r'];
+const ONCE = [' ', 'm', 'l', 'd', 'p', 's', 'r', 't'];
 document.addEventListener('keydown', (e) => {
   // Window keys first: they work in fields too.
   if (e.key === 'F11') {
@@ -54,6 +55,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('menu').hidden && !$('menu').contains(e.target) && !$('submenu').contains(e.target)) return closeMenu();
   if (e.key === 'Escape' && !e.target.closest('input, select, textarea, dialog, #menu, #submenu')) {
     if (document.documentElement.classList.contains('fullscreen')) return api.window('leave-fullscreen');
+    if (document.body.classList.contains('cine')) return setCine(false);
     if (slot === 'stage') return toggleStage(false);
   }
   if (e.ctrlKey || e.altKey || e.metaKey) return;

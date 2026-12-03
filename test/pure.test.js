@@ -368,6 +368,8 @@ test('builds only well-formed library changes', () => {
   assert.equal(changeDone(null), false);
   assert.equal(changeDone({ feedbackResponses: [{ isProcessed: false }] }), false);
   assert.equal(changeRequest({ kind: 'like', like: 'OLAK5uy_x', status: 'DISLIKE' }), null);
+  assert.deepEqual(changeRequest({ kind: 'describe', playlistId: 'PLabc', description: '  Neu  ' })[1].actions, [{ action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: 'Neu' }]);
+  assert.equal(changeRequest({ kind: 'describe', playlistId: 'PLabc' }), null);
 });
 
 test('only rebuilds endpoints and queue targets from well-formed ids', () => {

@@ -82,7 +82,8 @@ function create(opts) {
     height: b.height,
     minWidth: 480,
     minHeight: 400,
-    backgroundColor: '#030303',
+    backgroundColor: '#00000000',
+    transparent: true,
     // Window buttons live in the page header (hybrid/index.html).
     frame: false,
     show: !opts.hidden,

@@ -255,6 +255,7 @@ function buildChange(c) {
   const list = matching(c.playlistId, LIST_ID);
   const ids = videoIds(c.videoIds);
   const title = typeof c.title === 'string' ? c.title.trim().slice(0, 150) : '';
+  const description = typeof c.description === 'string' ? c.description.trim().slice(0, 5000) : null;
   switch (c.kind) {
     case 'feedback':
       return matching(c.feedback, TOKEN) && ['/feedback', { feedbackTokens: [c.feedback] }];
@@ -282,6 +283,8 @@ function buildChange(c) {
     }
     case 'rename':
       return list && title && editPlaylist(list, [{ action: 'ACTION_SET_PLAYLIST_NAME', playlistName: title }]);
+    case 'describe':
+      return list && description !== null && editPlaylist(list, [{ action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: description }]);
     case 'privacy':
       return list && pick(c.privacy, PRIVACY) && editPlaylist(list, [{ action: 'ACTION_SET_PLAYLIST_PRIVACY', playlistPrivacy: c.privacy }]);
     case 'delete':

@@ -320,7 +320,7 @@ try {
 let stageFold = true;
 
 function updateRail() {
-  const auto = innerWidth < 1100 || (!$('queue').hidden && innerWidth < 1400);
+  const auto = innerWidth < 1100 || (!$('queue').hidden && innerWidth < 1240);
   const rail = slot === 'stage' ? stageFold : railPref === 'folded' || (railPref === 'auto' && auto);
   document.body.classList.toggle('rail', rail);
   const b = $('side-toggle');
@@ -429,8 +429,16 @@ function setStageAspect(aspect) {
   fitVideo();
 }
 
+function setCine(on = !document.body.classList.contains('cine')) {
+  on = on && slot === 'stage' && stageVideo;
+  document.body.classList.toggle('cine', on);
+  $('stage-cine').setAttribute('aria-pressed', String(on));
+  fitVideo();
+}
+
 function setStageVideo(video) {
   $('stage').classList.toggle('video', video);
+  if (!video) setCine(false);
   fitVideo();
   if (video === stageVideo) return;
   stageVideo = video;
@@ -445,6 +453,7 @@ function setSlot(next, away = false) {
   main.hidden = slot === 'stage';
   $('stage').hidden = slot !== 'stage';
   document.body.classList.toggle('staged', slot === 'stage');
+  if (slot !== 'stage') setCine(false);
   stageFold = true;
   updateRail();
   $('stage-toggle').setAttribute('aria-pressed', String(slot === 'stage'));
@@ -553,6 +562,7 @@ $('np-art').addEventListener('click', () => toggleStage(true));
 $('stage-toggle').addEventListener('click', () => toggleStage());
 $('stage-close').addEventListener('click', () => toggleStage(false));
 $('stage-full').addEventListener('click', () => api.window('fullscreen'));
+$('stage-cine').addEventListener('click', () => setCine());
 
 // The playing track's menu: from the bar, the side panel's more button and the cover.
 let nowMenuSeq = 0;

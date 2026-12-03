@@ -116,6 +116,7 @@ function create({ resume, openMini }) {
   // Not throttled while the window sits in the tray. Measured: 2.3 % CPU playing there.
   view = new WebContentsView({ webPreferences: { preload: path.join(ROOT, 'preload.js'), backgroundThrottling: false } });
   view.setBackgroundColor(DARK);
+  view.setBorderRadius(12);
   view.setBounds(OUT_OF_SIGHT);
   const wc = view.webContents;
 

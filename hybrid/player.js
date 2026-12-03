@@ -84,19 +84,6 @@ function coverColor(url) {
   });
 }
 
-async function tintBar(art) {
-  const bar = document.querySelector('footer');
-  const clear = () => bar.style.removeProperty('--cover');
-  if (!art) return clear();
-  // A newer track may have arrived while this one decoded.
-  try {
-    const color = await coverColor(art);
-    if (art === lastArt) bar.style.setProperty('--cover', color);
-  } catch {
-    if (art === lastArt) clear();
-  }
-}
-
 // A rating just made in the bar, until the page reports it.
 let rating = null;
 
@@ -204,7 +191,6 @@ api.onTrack((t) => {
       if (art) $(id).src = art;
       else $(id).removeAttribute('src');
     }
-    tintBar(art);
   }
 
   // Everything that belongs to the track follows a change of it.
@@ -213,6 +199,9 @@ api.onTrack((t) => {
     lastId = id;
     const title = !has ? T.nothing : t.ad ? T.ad : t.title;
     $('title-text').textContent = $('np-title').textContent = $('stage-title').textContent = title;
+    $('now').classList.remove('swap');
+    void $('now').offsetWidth;
+    $('now').classList.add('swap');
     $('title').classList.remove('scroll');
     nowArtists = null;
     drawArtistLinks();
