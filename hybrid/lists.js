@@ -34,9 +34,11 @@ function subLine(item, parts = item.parts) {
 
 // The page the music was started from, named in the big view and one click back there.
 let playOrigin = null;
+let playGen = 0;
 
 function play(endpoint, videoId) {
   if (!endpoint) return;
+  playGen++;
   if (view && !view.render) playOrigin = view;
   if (slot === 'stage') drawOrigin();
   // Marked right away; YouTube can take a few seconds to start, the next update confirms or corrects it.
@@ -535,6 +537,12 @@ function renderHero(h) {
   $('hero-desc').textContent = h.description;
   // An artist's text goes to the card at the end of the page, where it can be read in full.
   $('hero-desc').hidden = !h.description || h.kind === 'artist';
+  $('hero-desc').classList.remove('open');
+  $('hero-more').hidden = true;
+  requestAnimationFrame(() => {
+    const d = $('hero-desc');
+    $('hero-more').hidden = d.hidden || d.scrollHeight <= d.clientHeight + 1;
+  });
   // "Album • 2001": the first part names the kind, the rest goes to the details line.
   const [type, ...rest] = h.subtitle.split(' \u2022 ');
   $('hero-type').textContent = h.kind === 'artist' ? '' : type;
@@ -654,14 +662,17 @@ const SHUFFLE_PARAMS = 'wAEB8gECKAE%3D';
 async function ensureShuffled(items) {
   const want = items.filter((i) => i.watch).slice(0, 4).map((i) => i.watch.videoId);
   if (want.length < 4) return;
+  const gen = playGen;
   for (let n = 0; n < 10; n++) {
     await new Promise((r) => setTimeout(r, 1000));
+    if (gen !== playGen) return;
     const got = ((await api.queue().catch(() => null)) || []).slice(0, 4).map((q) => q.videoId);
+    if (gen !== playGen) return;
     if (got.length < 4) continue;
     if (got.join() !== want.join()) return;
     // Off first when the flag is already set, so the second press shuffles.
-    if (track?.shuffle) await api.control('shuffle');
-    await api.control('shuffle');
+    if (track?.shuffle) await api.control('shuffle').catch(() => {});
+    await api.control('shuffle').catch(() => {});
     return loadQueue();
   }
 }
@@ -1023,6 +1034,7 @@ let signedIn = null;
 
 let accountRetry = 0;
 let accountSeq = 0;
+let accountInfo = null;
 // `force`: the player page loaded again, perhaps with another account, so the library reloads too.
 async function checkAccount(tries = 0, force = false) {
   const seq = ++accountSeq;
@@ -1042,26 +1054,10 @@ async function checkAccount(tries = 0, force = false) {
   if (now === null) return;
   const acc = signedIn ? await api.account().catch(() => null) : null;
   if (seq !== accountSeq) return;
-  $('account').hidden = !acc;
-  if (acc) {
-    $('account-img').src = acc.photo || '';
-    $('account').account = acc;
-  }
+  accountInfo = acc;
+  if (onSettings()) api.settings().then(redraw);
 }
 $('sign-in').addEventListener('click', api.signIn);
-$('account').addEventListener('click', (e) => {
-  const acc = e.currentTarget.account || {};
-  const r = e.currentTarget.getBoundingClientRect();
-  openMenu(
-    [
-      { head: { title: acc.name, sub: acc.handle } },
-      { label: T.manageAccount, icon: ICONS.person, run: () => setSlot('page') },
-      { label: T.settings, icon: ICONS.settings, run: openSettings },
-    ],
-    r.right - 260,
-    r.bottom + 6
-  );
-});
 
 // Consent and sign-in pages need the user, so the page shows itself for them.
 api.onPlayerAway(() => uiReady && setSlot('page', true));
@@ -1243,6 +1239,7 @@ function pageEntries(page) {
   if (own) out.push('-');
   if (!own) return out;
   out.push({ label: T.rename, icon: ICONS.edit, run: () => renamePlaylist(own) });
+  out.push({ label: T.editDescription, icon: ICONS.edit, run: () => describePlaylist(own) });
   for (const privacy of ['PRIVATE', 'UNLISTED', 'PUBLIC']) {
     if (privacy === own.privacy) continue;
     out.push({
@@ -1266,6 +1263,14 @@ async function removeFromPlaylist(items) {
   if (view === v) show(v);
 }
 
+async function describePlaylist(own) {
+  const v = view;
+  const description = await ask(T.editDescription, v.page?.header?.description || '', true);
+  if (description === null || !(await change({ kind: 'describe', playlistId: own.playlistId, description }, T.changed))) return;
+  if (v.page?.header) v.page.header.description = description;
+  if (view === v) show(v);
+}
+
 async function renamePlaylist(own) {
   const v = view;
   const title = await ask(T.rename, v.page?.header?.title || v.title);
@@ -1286,14 +1291,16 @@ async function deletePlaylist(own) {
 }
 
 // A one-line text prompt; resolves to the trimmed text, or null when cancelled.
-function ask(title, value) {
+function ask(title, value, long = false) {
   const d = $('ask-dialog');
   if (d.open) return Promise.resolve(null);
+  const field = long ? $('ask-text') : $('ask-input');
+  for (const el of [$('ask-input'), $('ask-text')]) el.hidden = el.disabled = el !== field;
   $('ask-title').textContent = title;
-  $('ask-input').value = value;
+  field.value = value;
   d.returnValue = '';
   d.showModal();
-  return new Promise((ok) => d.addEventListener('close', () => ok(d.returnValue === 'ok' ? $('ask-input').value.trim() : null), { once: true }));
+  return new Promise((ok) => d.addEventListener('close', () => ok(d.returnValue === 'ok' ? field.value.trim() : null), { once: true }));
 }
 
 // Menus: entries are {label, run, icon, key} or {label, sub} for a submenu, '-' a line, {head} a title block.
@@ -1493,3 +1500,9 @@ async function saveToPlaylist(videoIds) {
   );
 }
 $('pl-cancel').addEventListener('click', () => $('pl-dialog').close());
+
+$('hero-more').textContent = T.more;
+$('hero-more').addEventListener('click', () => {
+  $('hero-desc').classList.add('open');
+  $('hero-more').hidden = true;
+});

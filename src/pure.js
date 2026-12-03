@@ -188,8 +188,13 @@ function sanitizeWatch(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const videoId = matching(raw.videoId, VIDEO_ID);
   if (!videoId) return null;
+  const out = { videoId };
   const playlistId = matching(raw.playlistId, LIST_ID);
-  return playlistId ? { videoId, playlistId } : { videoId };
+  if (playlistId) out.playlistId = playlistId;
+  const params = matching(raw.params, PARAMS);
+  if (params) out.params = params;
+  if (Number.isInteger(raw.index) && raw.index >= 0 && raw.index <= 100000) out.index = raw.index;
+  return out;
 }
 
 // A playlist or album header's shuffle entry, which plays the whole list shuffled.
@@ -250,6 +255,7 @@ function buildChange(c) {
   const list = matching(c.playlistId, LIST_ID);
   const ids = videoIds(c.videoIds);
   const title = typeof c.title === 'string' ? c.title.trim().slice(0, 150) : '';
+  const description = typeof c.description === 'string' ? c.description.trim().slice(0, 5000) : null;
   switch (c.kind) {
     case 'feedback':
       return matching(c.feedback, TOKEN) && ['/feedback', { feedbackTokens: [c.feedback] }];
@@ -277,6 +283,8 @@ function buildChange(c) {
     }
     case 'rename':
       return list && title && editPlaylist(list, [{ action: 'ACTION_SET_PLAYLIST_NAME', playlistName: title }]);
+    case 'describe':
+      return list && description !== null && editPlaylist(list, [{ action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: description }]);
     case 'privacy':
       return list && pick(c.privacy, PRIVACY) && editPlaylist(list, [{ action: 'ACTION_SET_PLAYLIST_PRIVACY', playlistPrivacy: c.privacy }]);
     case 'delete':

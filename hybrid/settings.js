@@ -127,11 +127,31 @@ function group(...rows) {
   return g;
 }
 
+function accountRow() {
+  const row = div('set-row');
+  const who = div('set-account');
+  if (accountInfo) {
+    const img = document.createElement('img');
+    img.alt = '';
+    if (accountInfo.photo) img.src = accountInfo.photo;
+    const text = div('', accountInfo.name || '');
+    if (accountInfo.handle) text.append(div('note', accountInfo.handle));
+    who.append(img, text);
+    row.append(who, button(T.manageAccount, () => setSlot('page')));
+  } else {
+    who.append(div('note', T.libSignedOut));
+    row.append(who, button(T.signIn, api.signIn, true));
+  }
+  return row;
+}
+
 function renderSettings(s) {
   shownSettings = s;
   const box = div('settings');
   const sleepChoices = [['off', T.sleepOff], ['track', T.sleepTrack], ...[15, 30, 45, 60, 90].map((m) => [m, m + T.sleepMinutes])];
   box.append(
+    heading(T.account),
+    group(accountRow()),
     heading(T.setGeneral),
     group(
       field(

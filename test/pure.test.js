@@ -368,10 +368,15 @@ test('builds only well-formed library changes', () => {
   assert.equal(changeDone(null), false);
   assert.equal(changeDone({ feedbackResponses: [{ isProcessed: false }] }), false);
   assert.equal(changeRequest({ kind: 'like', like: 'OLAK5uy_x', status: 'DISLIKE' }), null);
+  assert.deepEqual(changeRequest({ kind: 'describe', playlistId: 'PLabc', description: '  Neu  ' })[1].actions, [{ action: 'ACTION_SET_PLAYLIST_DESCRIPTION', playlistDescription: 'Neu' }]);
+  assert.equal(changeRequest({ kind: 'describe', playlistId: 'PLabc' }), null);
 });
 
 test('only rebuilds endpoints and queue targets from well-formed ids', () => {
-  assert.deepEqual(sanitizeEndpoint({ watchEndpoint: { videoId: 'iNjGNNoUjkk', params: 'x', index: 5 } }), {
+  assert.deepEqual(sanitizeEndpoint({ watchEndpoint: { videoId: 'iNjGNNoUjkk', params: 'wAEB8gECKAE%3D', index: 5, tracking: 'x' } }), {
+    watchEndpoint: { videoId: 'iNjGNNoUjkk', params: 'wAEB8gECKAE%3D', index: 5 },
+  });
+  assert.deepEqual(sanitizeEndpoint({ watchEndpoint: { videoId: 'iNjGNNoUjkk', params: "x'); //", index: -1 } }), {
     watchEndpoint: { videoId: 'iNjGNNoUjkk' },
   });
   assert.equal(sanitizeEndpoint({ watchEndpoint: { videoId: "x'); alert(1); //" } }), null);
@@ -734,7 +739,7 @@ test('reads the play button, menu and owner of a playlist head', () => {
     },
   });
   const h = page.header;
-  assert.deepEqual(h.play, { watchEndpoint: { videoId: v, playlistId: 'PLroad' } });
+  assert.deepEqual(h.play, { watchEndpoint: { videoId: v, playlistId: 'PLroad', params: 'x' } });
   assert.deepEqual(h.shuffle, { watchPlaylistEndpoint: { playlistId: 'PLroad', params: 'wAEB8gECGAE%3D' } });
   assert.deepEqual(h.radio, { watchPlaylistEndpoint: { playlistId: 'RDAMPLPLroad', params: 'wAEB' } });
   assert.deepEqual(h.queue, { playlistId: 'PLroad' });
