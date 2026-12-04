@@ -390,7 +390,10 @@ ipcMain.on('hybrid:sign-in', (e) => {
 ipcMain.on('hybrid:player-view', (e, kind, r, covered) => {
   if (!fromUs(e)) return;
   const ok = ['stage', 'page'].includes(kind) && r && ['x', 'y', 'width', 'height'].every((k) => Number.isFinite(r[k]));
-  if (!ok) return mainWindow.place(null, null);
+  if (!ok) {
+    mainWindow.cover(false);
+    return mainWindow.place(null, null);
+  }
   const z = win.webContents.getZoomFactor();
   const px = (v) => Math.max(0, Math.round(v * z));
   mainWindow.place(kind, { x: px(r.x), y: px(r.y), width: px(r.width), height: px(r.height) });

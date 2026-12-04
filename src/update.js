@@ -160,8 +160,9 @@ function runHelper() {
   const helper = path.join(INSTALLED, 'resources', 'update-helper');
   return new Promise((done, fail) => {
     execFile('pkexec', [helper, file, file + '.sig'], { maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) return fail(new Error(String(stderr).trim().split('\n').pop() || err.message));
-      done();
+      if (!err) return done();
+      if (err.code !== 126 && err.code !== 127) ready = null;
+      fail(new Error(String(stderr).trim().split('\n').pop() || err.message));
     });
   });
 }
