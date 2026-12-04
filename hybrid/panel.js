@@ -85,7 +85,7 @@ let queueRows = [];
 
 const current = (rows) => {
   const q = rows.find((r) => r.selected);
-  return !q || q.videoId === track.videoId || q.title === track.title;
+  return !q || q.videoId === track?.videoId || q.title === track?.title;
 };
 
 // Right after a track change the page rebuilds its queue and briefly has none.
@@ -212,7 +212,12 @@ function lyricsNow(id, draw, tries = 3) {
       if (!plain && tries) setTimeout(current(() => !timed && lyricsNow(id, draw, tries - 1)), 4000);
     })
   );
-  syncedFor(track).then(current((s) => s && s.lines.length && ((timed = true), draw(null, s))));
+  syncedFor(track).then(
+    current((s) => {
+      if (s && s.lines.length) return (timed = true), draw(null, s);
+      if (s === null && tries) setTimeout(current(() => !timed && lyricsNow(id, draw, tries - 1)), 4000);
+    })
+  );
 }
 
 // Timed lines as paragraphs; a click on one plays from there.
@@ -555,7 +560,7 @@ async function dropRepeats() {
   if (!current(rows)) return;
   const seen = new Set();
   const drop = [];
-  for (const q of rows) {
+  for (const q of rows.slice(Math.max(0, rows.findIndex((r) => r.selected)))) {
     if (seen.has(q.videoId) && !q.selected && q.itemId !== null) drop.push(q.itemId);
     seen.add(q.videoId);
   }
@@ -564,7 +569,7 @@ async function dropRepeats() {
 }
 
 function trackChanged() {
-  dropRepeats();
+  dropRepeats().catch(() => {});
   if (!$('queue').hidden) showTab(panelTab);
   if (slot === 'stage') drawStage();
 }
