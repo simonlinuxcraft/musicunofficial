@@ -83,14 +83,20 @@ function queueRow(q, i) {
 
 let queueRows = [];
 
+const current = (rows) => {
+  const q = rows.find((r) => r.selected);
+  return !q || q.videoId === track.videoId || q.title === track.title;
+};
+
 // Right after a track change the page rebuilds its queue and briefly has none.
+
 async function fetchQueue(seq) {
   let rows = [];
   for (let tries = 0; tries < 6; tries++) {
     if (tries) await new Promise((ok) => setTimeout(ok, 700));
     rows = await api.queue().catch(() => []);
     if (seq !== queueSeq || $('queue').hidden) return null;
-    if (rows.length || !track) break;
+    if (!track || (rows.length && current(rows))) break;
   }
   return rows;
 }
@@ -538,7 +544,27 @@ function toggleStage(open = slot !== 'stage') {
 }
 
 // Everything in the panel and the big view that belongs to the track follows a change of it.
+// YouTube's shuffled lists now and then hold a track twice; the later copy goes.
+let repeatsFor;
+async function dropRepeats() {
+  const id = track?.videoId;
+  await new Promise((ok) => setTimeout(ok, 3000));
+  if (!track || track.videoId !== id || repeatsFor === id) return;
+  repeatsFor = id;
+  const rows = await api.queue().catch(() => []);
+  if (!current(rows)) return;
+  const seen = new Set();
+  const drop = [];
+  for (const q of rows) {
+    if (seen.has(q.videoId) && !q.selected && q.itemId !== null) drop.push(q.itemId);
+    seen.add(q.videoId);
+  }
+  for (const itemId of drop.reverse()) await api.queueRemove(itemId).catch(() => {});
+  if (drop.length && !$('queue').hidden && panelTab !== 'lyrics') loadQueue();
+}
+
 function trackChanged() {
+  dropRepeats();
   if (!$('queue').hidden) showTab(panelTab);
   if (slot === 'stage') drawStage();
 }
