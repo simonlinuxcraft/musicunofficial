@@ -812,6 +812,7 @@ test('the autostart entry reads back as the mode it was written for', () => {
   assert.match(autostartEntry('/opt/App/app', 'tray'), /^Exec=\/opt\/App\/app --hidden$/m);
   // Switched off by the desktop's own autostart tool.
   assert.equal(autostartMode(autostartEntry('/opt/App/app', 'on') + 'Hidden=true\n'), 'off');
+  assert.equal(autostartMode(autostartEntry('/opt/App/app', 'on') + 'X-GNOME-Autostart-enabled=false\n'), 'off');
   assert.ok(validSetting('autostart', 'tray', []));
   assert.ok(!validSetting('autostart', 'yes', []));
   assert.ok(validSetting('closeQuits', true, []));

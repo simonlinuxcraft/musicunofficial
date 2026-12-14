@@ -31,10 +31,13 @@
       /* No scrollbars anywhere; wheel, touchpad and keys still scroll. */
       * { margin: 0; padding: 0; box-sizing: border-box; scrollbar-width: none; }
       html, body { height: 100%; }
-      html { background: transparent; }
-      html.maximized body, html.fullscreen body { border-radius: 0; }
+      html { background: linear-gradient(transparent, transparent); }
+      html.maximized body, html.fullscreen body { border-radius: 0; clip-path: none; }
+      html::after { content: ''; position: fixed; inset: 0; z-index: 100; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; pointer-events: none; }
+      html.maximized::after, html.fullscreen::after { display: none; }
       body {
         border-radius: 12px;
+        clip-path: inset(0 round 12px);
         display: grid;
         grid-template-rows: auto minmax(0, 1fr) auto;
         background: var(--s0);
@@ -907,6 +910,7 @@
       .settings input[type='checkbox']::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--slow) var(--ease); }
       .settings input[type='checkbox']:checked { background: var(--accent); }
       .settings input[type='checkbox']:checked::after { transform: translateX(16px); }
+      .settings input[type='checkbox']:disabled { opacity: 0.4; cursor: default; }
       .settings .actions { display: flex; gap: 8px; align-items: center; padding: 12px 0; }
       .settings .link { color: var(--fg); text-decoration: underline; }
 

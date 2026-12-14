@@ -46,7 +46,8 @@ function onPlayerNavigate(e, url) {
 
 // The player page finished loading YouTube Music itself; a view that failed meanwhile can try again.
 function onPlayerLoad() {
-  if (alive() && !playerAway) win.webContents.send('hybrid:player-ready');
+  qualityFor = null;
+  if (alive() && !playerAway && !mainWindow.loadFailed()) win.webContents.send('hybrid:player-ready');
 }
 
 // Size and maximised state survive a restart. Wayland ignores the position, X11 restores it.
@@ -231,21 +232,27 @@ ipcMain.handle('hybrid:synced-lyrics', (e, q) => (fromUs(e) ? syncedLyrics(q) : 
 async function syncedLyrics(q) {
   if (store.settings.syncedLyrics === false || !q || typeof q !== 'object') return null;
   const title = pure.lyricsTitle(q.title);
-  const artist = pure.primaryArtist(typeof q.artist === 'string' ? q.artist.slice(0, 200) : '');
+  const full = typeof q.artist === 'string' ? q.artist.slice(0, 200).trim() : '';
+  const first = pure.primaryArtist(full);
   const duration = Number.isFinite(q.duration) && q.duration > 0 ? q.duration : 0;
-  if (!title || !artist) return null;
+  if (!title || !first) return null;
   try {
-    const res = await net.fetch(LRCLIB + new URLSearchParams({ track_name: title, artist_name: artist }), {
-      headers: { 'User-Agent': 'MusicUnofficial/' + app.getVersion() + ' (https://github.com/simonlinuxcraft/musicunofficial)' },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return null;
-    const hit = pure.pickSynced(await res.json(), duration);
+    let hit = await lrclib(title, full, duration);
+    if (!hit && first !== full) hit = await lrclib(title, first, duration);
     // No lines is an answer too, and the windows keep it; null is a failure they ask again about.
     return { lines: hit ? pure.parseLrc(hit.syncedLyrics) : [], source: 'LRCLIB' };
   } catch {
     return null;
   }
+}
+
+async function lrclib(title, artist, duration) {
+  const res = await net.fetch(LRCLIB + new URLSearchParams({ track_name: title, artist_name: artist }), {
+    headers: { 'User-Agent': 'MusicUnofficial/' + app.getVersion() + ' (https://github.com/simonlinuxcraft/musicunofficial)' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error('LRCLIB ' + res.status);
+  return pure.pickSynced(await res.json(), duration);
 }
 
 ipcMain.handle('hybrid:queue-add', (e, raw, position) => {
@@ -350,7 +357,7 @@ ipcMain.handle('hybrid:lastfm-disconnect', (e) => {
 
 // Fixed address; the page never hands main a URL to open.
 ipcMain.on('hybrid:lastfm-account', (e) => {
-  if (fromUs(e)) shell.openExternal('https://www.last.fm/api/account/create');
+  if (fromUs(e)) shell.openExternal('https://www.last.fm/api/account/create').catch((err) => console.log('[open] ' + err.message));
 });
 
 ipcMain.handle('hybrid:check-update', (e) => (fromUs(e) ? update.check() : 'error'));
@@ -383,7 +390,7 @@ ipcMain.handle('hybrid:signed-in', async (e) => {
 });
 
 ipcMain.on('hybrid:sign-in', (e) => {
-  if (fromUs(e) && playerWc && !playerWc.isDestroyed()) playerWc.loadURL(SIGN_IN);
+  if (fromUs(e) && playerWc && !playerWc.isDestroyed()) playerWc.loadURL(SIGN_IN).catch(() => {});
 });
 
 // Where the page measured a slot for the player view, in CSS pixels of its own zoom.
@@ -406,7 +413,9 @@ let qualityFor = null;
 function onTrack(t) {
   if (!t || t.ad || !t.videoId || t.videoId === qualityFor) return;
   qualityFor = t.videoId;
-  page.setQuality(store.settings.videoQuality || 'auto').catch(() => {});
+  page.setQuality(store.settings.videoQuality || 'auto').catch(() => {
+    qualityFor = null;
+  });
 }
 
 module.exports = {

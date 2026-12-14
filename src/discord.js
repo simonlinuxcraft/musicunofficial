@@ -222,7 +222,7 @@ function createPresence(clientId, log = () => {}, onReadyChange = () => {}, retr
   }
 
   function activityFor(track) {
-    if (!track || !track.title || !track.playing) {
+    if (!track || track.ad || !track.title || !track.playing) {
       // Force a fresh anchor on resume: the pause itself is not tracked, so a
       // kept one would be off by however long it lasted.
       tsKey = null;
