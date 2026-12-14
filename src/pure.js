@@ -58,7 +58,7 @@ const SLEEP_CHOICES = ['off', 'track', 15, 30, 45, 60, 90];
 const AUTOSTART_MODES = ['off', 'on', 'tray'];
 const autostartEntry = (launcher, mode) =>
   ['[Desktop Entry]', 'Type=Application', 'Name=Music', 'Exec=' + launcher + (mode === 'tray' ? ' --hidden' : ''), 'Icon=musicunofficial', ''].join('\n');
-const autostartMode = (text) => (/^Hidden=true$/m.test(text) ? 'off' : /^Exec=.* --hidden$/m.test(text) ? 'tray' : 'on');
+const autostartMode = (text) => (/^(Hidden=true|X-GNOME-Autostart-enabled=false)$/m.test(text) ? 'off' : /^Exec=.* --hidden$/m.test(text) ? 'tray' : 'on');
 
 function validSetting(key, value, qualities) {
   if (key === 'language') return ['system', 'de', 'en'].includes(value);

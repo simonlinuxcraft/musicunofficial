@@ -17,6 +17,7 @@ const DARK = '#030303';
 // One pixel in the window corner, where page and UI are the same #030303. At
 // 0x0 the page counts as hidden, and Chromium pauses a muted video in a hidden page.
 const OUT_OF_SIGHT = { x: 0, y: 0, width: 1, height: 1 };
+let failed = false;
 // Below about 616 px YouTube Music switches to its mobile layout, which has no like button or volume.
 const DESKTOP_WIDTH = 720;
 // Retry after a failed load (offline at login, DNS down), doubling up to a minute.
@@ -75,7 +76,7 @@ function injectAll(wc, resume) {
 }
 
 function openOutside(url) {
-  if (isWebLink(url)) shell.openExternal(url);
+  if (isWebLink(url)) shell.openExternal(url).catch((err) => console.log('[open] ' + err.message));
 }
 
 // will-navigate misses server redirects, and popups bring none of the parent's listeners.
@@ -134,7 +135,7 @@ function create({ resume, openMini }) {
 
   // Chromium's error page fires dom-ready and did-finish-load like a real page, so
   // a failed load is remembered until the next navigation and retried with backoff.
-  let failed = false;
+  failed = false;
   let retryMs = RETRY_MS;
   let retry = null;
   wc.on('did-fail-load', (e, code, desc, url, isMainFrame) => {
@@ -202,7 +203,7 @@ function place(kind, bounds) {
   if (!live()) return;
   // Left halfway through a consent or sign-in page: back to the site, which asks again if it must.
   if (where === 'page' && !kind && !onSite(view.webContents.getURL())) {
-    view.webContents.loadURL(START_URL);
+    view.webContents.loadURL(START_URL).catch(() => {});
   }
   where = kind;
   placed = kind ? bounds : null;
@@ -226,4 +227,5 @@ module.exports = {
   destroy,
   isFocused: () => !!live() && live().isFocused(),
   webContents: live,
+  loadFailed: () => failed,
 };

@@ -46,6 +46,12 @@ function checkbox(id, checked, onChange) {
   return c;
 }
 
+function miniLyricsBox(s) {
+  const c = checkbox('set-mini-lyrics', s.miniLyrics, (v) => set('miniLyrics', v));
+  c.disabled = s.syncedLyrics === false;
+  return c;
+}
+
 function textInput(id, type, placeholder) {
   const i = document.createElement('input');
   i.type = type;
@@ -178,11 +184,12 @@ function renderSettings(s) {
         checkbox('set-synced', s.syncedLyrics, (v) => {
           // Lyrics fetched under the old setting go, the open views load again.
           syncedCache.clear();
+          $('set-mini-lyrics').disabled = !v;
           set('syncedLyrics', v).then(trackChanged);
         }),
         T.setSyncedHint
       ),
-      field(T.setMiniLyrics, checkbox('set-mini-lyrics', s.miniLyrics, (v) => set('miniLyrics', v)), T.setMiniLyricsHint),
+      field(T.setMiniLyrics, miniLyricsBox(s), T.setMiniLyricsHint),
       field(
         T.setQuality,
         select('set-quality', [['auto', T.qualityAuto], ...QUALITY_LABELS], s.videoQuality, (v) => set('videoQuality', v)),
@@ -210,7 +217,7 @@ function renderSettings(s) {
     if (s.lastfm.refused) fm.append(div('note', T.lastfmRefused));
   } else if (s.lastfm.waiting) {
     const row = div('actions');
-    row.append(button(T.lastfmFinish, () => lastfmStep(api.lastfmFinish), true));
+    row.append(button(T.cancel, () => lastfmStep(api.lastfmDisconnect)), button(T.lastfmFinish, () => lastfmStep(api.lastfmFinish), true));
     fm.append(div('note', T.lastfmWaiting), row);
   } else {
     const intro = div('note', T.lastfmIntro + ' ');
