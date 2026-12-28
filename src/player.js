@@ -12,6 +12,7 @@ const { createPresence } = require('./discord');
 const DISCORD_CLIENT_ID = process.env.MUSICUNOFFICIAL_DISCORD_ID || '1528803144937635890';
 // Keeps "quit today, back tomorrow" without reviving a session from weeks ago.
 const MAX_RESUME_AGE = 7 * 24 * 3600 * 1000;
+const MAX_RESUME_TRIES = 3;
 // Background consumers react to events (play, pause, seek, track change); the
 // poll only catches metadata, which a window on screen wants sooner.
 const FAST_POLL = 1000;
@@ -27,7 +28,7 @@ let onTrack = () => {};
 let track = null;
 let presence = null;
 let lastResume = null;
-let persisted = 0;
+let resuming = false;
 
 const isView = (wc) => views.some((v) => v() === wc);
 
@@ -36,9 +37,9 @@ function setTrack(next) {
   // Fresher than the capture timer: a pause or a seek right before quitting. A new track
   // is captured instead: its list comes from the page, and the old one would load the
   // new track into the old queue.
-  if (track && track.videoId && !track.ad) {
+  if (track && track.videoId && !track.ad && !resuming) {
     const { videoId, position, duration, playing, at } = track;
-    if (lastResume && lastResume.videoId === videoId) Object.assign(lastResume, { position, duration, playing, at });
+    if (lastResume && lastResume.videoId === videoId) remember({ ...lastResume, position, duration, playing, at });
     else capture();
   }
   for (const v of views) {
@@ -76,26 +77,28 @@ function capture() {
     .executeJavaScript('window.__ytmSnapshot && window.__ytmSnapshot()')
     .then((snap) => {
       const r = sanitizeResume(snap);
-      if (!r) return;
-      lastResume = r;
-      // To disk once a minute as well: a killed process or a power cut skips saveResume.
-      if (r.playing && Date.now() - persisted > 60000) {
-        persisted = Date.now();
-        saveResume();
-      }
+      if (r && !resuming) remember(r);
     })
     .catch(() => {});
 }
 
-// Consumed on read, so a record that breaks startup cannot loop. Kept in memory,
-// so quitting before the first capture writes it back.
+function remember(r) {
+  lastResume = r;
+  const s = store.settings.resume;
+  const moved = () => (r.playing ? Date.now() - s.savedAt > 60000 : Math.abs(positionNow(r) - s.position) > 2);
+  if (!s || s.tries || s.videoId !== r.videoId || s.list !== r.list || moved()) saveResume();
+}
+
 function takeResume() {
   const saved = store.settings.resume;
   if (!saved) return null;
-  delete store.settings.resume;
+  const tries = (saved.tries || 0) + 1;
+  const fresh = typeof saved.savedAt === 'number' && Date.now() - saved.savedAt < MAX_RESUME_AGE;
+  lastResume = fresh && tries <= MAX_RESUME_TRIES ? sanitizeResume(saved) : null;
+  if (lastResume) store.settings.resume = { ...saved, tries };
+  else delete store.settings.resume;
   store.saveSettings();
-  if (typeof saved.savedAt !== 'number' || Date.now() - saved.savedAt >= MAX_RESUME_AGE) return null;
-  lastResume = sanitizeResume(saved);
+  resuming = !!lastResume;
   return lastResume;
 }
 
@@ -165,6 +168,7 @@ module.exports = {
   command,
   takeResume,
   resumePoint,
+  setResuming: (on) => (resuming = on),
   setDiscord,
   FAST_POLL,
   SLOW_POLL,

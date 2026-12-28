@@ -226,6 +226,7 @@ for (const id of ['previous', 'playpause', 'next']) {
 }
 for (const action of ['shuffle', 'repeat', 'like', 'dislike', 'mute']) {
   $(action).addEventListener('click', async () => {
+    if (signedIn === false && (action === 'like' || action === 'dislike')) return toast(T.signInFirst, { action: [T.signIn, api.signIn] });
     const b = $(action);
     if (action === 'like' && b.getAttribute('aria-pressed') !== 'true') {
       b.classList.remove('pop');
