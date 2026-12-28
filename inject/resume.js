@@ -17,6 +17,7 @@
     };
     const t = setInterval(() => {
       if (Date.now() - start > DEADLINE) return fin('deadline');
+      if (window.__ytmNav) return fin('left');
       const p = document.getElementById('movie_player');
       if (!p || typeof p.seekTo !== 'function' || typeof p.getVideoData !== 'function') return;
       // During an ad the position and the playing element are the ad's.

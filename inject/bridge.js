@@ -30,6 +30,35 @@
     }
   };
 
+  const switchAv = async (mode, sel) => {
+    const busy = window.__ytmAv;
+    window.__ytmAv = { mode, sel };
+    if (busy) return;
+    try {
+      const p = $('#movie_player');
+      const id = () => p.getVideoData().video_id;
+      while ($('ytmusic-av-toggle').getAttribute('playback-mode') !== window.__ytmAv.mode) {
+        const from = id();
+        press(window.__ytmAv.sel);
+        let i = 0;
+        while (i++ < 50 && (id() === from || ![1, 2].includes(p.getPlayerState()))) await sleep(100);
+        if (id() === from) break;
+      }
+    } finally {
+      window.__ytmAv = null;
+    }
+  };
+
+  const QUALITY_LINES = { auto: 0, hd2160: 2160, hd1440: 1440, hd1080: 1080, hd720: 720, large: 480, medium: 360, tiny: 144 };
+  const storedQuality = () => {
+    try {
+      const { data, expiration } = JSON.parse(localStorage.getItem('yt-player-quality'));
+      return expiration > Date.now() ? JSON.parse(data).quality : 0;
+    } catch {
+      return 0;
+    }
+  };
+
   const ACTIONS = {
     shuffle: toggleShuffle,
     repeat: () => press(REPEAT),
@@ -54,8 +83,8 @@
     shuffleTo: (on) => {
       if (!!queueState().shuffleEnabled !== on) return toggleShuffle();
     },
-    avSong: () => press('ytmusic-av-toggle .song-button'),
-    avVideo: () => press('ytmusic-av-toggle .video-button'),
+    avSong: () => switchAv('ATV_PREFERRED', 'ytmusic-av-toggle .song-button'),
+    avVideo: () => switchAv('OMV_PREFERRED', 'ytmusic-av-toggle .video-button'),
     // Only YouTube's own skip button, which it shows once an ad may be skipped.
     skipAd: () => {
       const b = $(SKIP_AD);
@@ -97,7 +126,22 @@
 
     // The SPA's own navigation event: switches track in place and builds the queue, no reload.
     navigate: (app, endpoint) => {
-      app.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint } }));
+      const go = () => app.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint } }));
+      const nav = (window.__ytmNav = {});
+      const confirm = async () => {
+        for (let i = 0, sent = 1; i < 100 && sent < 3; i++) {
+          await sleep(200);
+          if (window.__ytmNav !== nav) return;
+          const q = queueState();
+          if (q.isGenerating) continue;
+          if (q.items.length) return;
+          if (!q.automixItems?.length) continue;
+          sent++;
+          go();
+        }
+      };
+      go();
+      confirm().catch(() => {});
     },
 
     signedIn: () => ytcfg.get('LOGGED_IN'),
@@ -178,12 +222,16 @@
       const q = queueEl();
       const st = q.queue.store.getState().queue;
       if (!st.items.length) return -1;
-      const res = await app.networkManager.fetch('/music/get_queue', {
-        queueContextParams: st.queueContextParams,
-        queueInsertPosition: position,
-        ...(target.videoIds ? { videoIds: target.videoIds } : target.videoId ? { videoIds: [target.videoId] } : { playlistId: target.playlistId }),
-      });
-      const items = (res?.queueDatas || []).map((d) => d.content).filter(Boolean);
+      const load = async (context) => {
+        const res = await app.networkManager.fetch('/music/get_queue', {
+          ...context,
+          queueInsertPosition: position,
+          ...(target.videoIds ? { videoIds: target.videoIds } : target.videoId ? { videoIds: [target.videoId] } : { playlistId: target.playlistId }),
+        });
+        return (res?.queueDatas || []).map((d) => d.content).filter(Boolean);
+      };
+      let items = await load({ queueContextParams: st.queueContextParams });
+      if (!items.length) items = await load();
       if (!items.length) return 0;
       const now = q.queue.store.getState().queue;
       const sel = now.items.length ? current() : -1;
@@ -199,7 +247,7 @@
     setQuality: async (app, q) => {
       const p = $('#movie_player');
       for (let i = 0; i < 50 && ![1, 2].includes(p.getPlayerState()); i++) await sleep(200);
-      p.setPlaybackQualityRange(q, q);
+      if (storedQuality() !== QUALITY_LINES[q]) p.setPlaybackQualityRange(q, q);
     },
   };
 })()

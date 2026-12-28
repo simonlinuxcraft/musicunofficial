@@ -41,7 +41,7 @@ async function inPage(code) {
   if (!wc) throw new Error('player window is gone');
   // A script sent into the document that is about to be replaced dies with it.
   // dom-ready may already be past while the page still loads, so its end counts too.
-  if (wc.isLoadingMainFrame()) await firstOf(wc, ['dom-ready', 'did-stop-loading', 'destroyed'], ANSWER_MS);
+  if (wc.isLoadingMainFrame() && !mainWindow.domReady()) await firstOf(wc, ['dom-ready', 'did-stop-loading', 'destroyed'], ANSWER_MS);
   // A destroyed or navigating page can leave a script promise unsettled, and the UI on "Loading" for good.
   let timer;
   const giveUp = new Promise((ok, no) => {

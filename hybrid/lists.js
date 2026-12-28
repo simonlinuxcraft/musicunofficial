@@ -655,7 +655,7 @@ async function show(next) {
 }
 
 // YouTube Music's own params for "shuffle this playlist", as its playlist menus send them.
-const SHUFFLE_PARAMS = 'wAEB8gECKAE%3D';
+const shuffleParams = (listId) => (listId.startsWith('RD') ? 'wAEB8gECGAE%3D' : 'wAEB8gECKAE%3D');
 
 // Liked songs came back in their own order with the shuffle flag set. A queue that
 // starts like the list is shuffled through the player's own toggle instead.
@@ -687,7 +687,7 @@ function renderActions(page, v) {
   const listId = listOf(h?.play) || (v.browseId?.startsWith('VL') ? v.browseId.slice(2) : null);
   const playEp = h?.play || (first && { watchEndpoint: listId ? { videoId: first.watch.videoId, playlistId: listId } : first.watch });
   const shuffle =
-    h?.shuffle || (page.shuffle && { watchPlaylistEndpoint: page.shuffle }) || (listId && first ? { watchPlaylistEndpoint: { playlistId: listId, params: SHUFFLE_PARAMS } } : null);
+    h?.shuffle || (page.shuffle && { watchPlaylistEndpoint: page.shuffle }) || (listId && first ? { watchPlaylistEndpoint: { playlistId: listId, params: shuffleParams(listId) } } : null);
   const playable = !!first && !!(h || page.shuffle);
   const lib = page.library && (page.library.saved ? page.library.unsave : page.library.save) ? page.library : null;
   // On search the subscribe button belongs to the top result's card.

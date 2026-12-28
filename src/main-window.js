@@ -18,6 +18,7 @@ const DARK = '#030303';
 // 0x0 the page counts as hidden, and Chromium pauses a muted video in a hidden page.
 const OUT_OF_SIGHT = { x: 0, y: 0, width: 1, height: 1 };
 let failed = false;
+let domReady = false;
 // Below about 616 px YouTube Music switches to its mobile layout, which has no like button or volume.
 const DESKTOP_WIDTH = 720;
 // Retry after a failed load (offline at login, DNS down), doubling up to a minute.
@@ -65,7 +66,11 @@ function injectAll(wc, resume) {
   wc.insertCSS(CSS).catch(log('css'));
   run(NOWPLAYING).then(player.sync).catch(log('nowplaying'));
   if (resume) {
-    const unmute = () => !wc.isDestroyed() && wc.setAudioMuted(false);
+    player.setResuming(true);
+    const unmute = () => {
+      player.setResuming(false);
+      if (!wc.isDestroyed()) wc.setAudioMuted(false);
+    };
     // A new document kills resume.js, and its promise then never settles.
     wc.once('did-navigate', unmute);
     run(RESUME.replaceAll('__RESUME_DATA__', () => JSON.stringify(resume)))
@@ -150,6 +155,7 @@ function create({ resume, openMini }) {
 
   // dom-ready, not did-finish-load: lands the CSS before Polymer builds the nav bar, so the stock logo never flashes.
   wc.on('dom-ready', () => {
+    domReady = true;
     if (failed) return;
     retryMs = RETRY_MS;
     injectAll(wc, resume);
@@ -164,6 +170,7 @@ function create({ resume, openMini }) {
     if (!isMainFrame || isInPlace) return;
     player.setTrack(null);
     failed = false;
+    domReady = false;
     clearTimeout(retry);
   });
   wc.on('did-stop-loading', player.sync);
@@ -228,4 +235,5 @@ module.exports = {
   isFocused: () => !!live() && live().isFocused(),
   webContents: live,
   loadFailed: () => failed,
+  domReady: () => domReady,
 };
